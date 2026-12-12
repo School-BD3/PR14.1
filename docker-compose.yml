@@ -1,0 +1,44 @@
+version: "3.8"
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: edge-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    networks:
+      - edge_local_net
+
+  openhab:
+    image: openhab/openhab:4.2.2
+    container_name: edge-openhab
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    environment:
+      - OPENHAB_HTTP_PORT=8080
+      - OPENHAB_HTTPS_PORT=8443
+      - EXTRA_JAVA_OPTS=-Duser.timezone=Europe/Kyiv -Xms256m -Xmx512m
+      - CRYPTO_POLICY=unlimited
+    volumes:
+      - ./openhab/conf:/openhab/conf
+      - openhab_userdata:/openhab/userdata
+      - openhab_addons:/openhab/addons
+    depends_on:
+      - mosquitto
+    networks:
+      - edge_local_net
+
+networks:
+  edge_local_net:
+    driver: bridge
+
+volumes:
+  mosquitto_data:
+  openhab_userdata:
+  openhab_addons:

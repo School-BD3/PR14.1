@@ -1,0 +1,28 @@
+sitemap edge_gateway label="Smart Home Edge Gateway (Local)" {
+    Frame label="Edge Gateway Status & Offline Mode" {
+        Text item=Edge_System_Status
+        Switch item=Edge_Internet_Online label="Simulate Internet Link"
+        Switch item=Edge_Offline_Mode label="Offline Mode Active"
+        Text item=Edge_Pending_Sync_Events
+        Text item=Edge_Last_Decision
+    }
+
+    Frame label="Autonomous Control & Security" {
+        Switch item=Edge_Auto_Mode
+        Switch item=Edge_Security_Armed
+        Setpoint item=Target_Temperature minValue=16 maxValue=28 step=0.5
+    }
+
+    Frame label="Living Room Telemetry (Local MQTT)" {
+        Text item=LivingRoom_Temp
+        Text item=LivingRoom_Humidity
+        Text item=LivingRoom_Motion
+        Switch item=LivingRoom_Heater
+        Switch item=LivingRoom_Light
+    }
+
+    Frame label="Perimeter Security" {
+        Text item=FrontDoor_Contact
+        Switch item=Security_Siren
+    }
+}

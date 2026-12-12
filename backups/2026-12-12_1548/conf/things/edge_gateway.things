@@ -1,0 +1,22 @@
+Bridge mqtt:broker:localBroker "Local Edge MQTT Broker" [
+    host="mosquitto",
+    port=1883,
+    secure=false,
+    clientID="openhab-edge-gateway",
+    keepAlive=30
+] {
+    Thing topic livingRoomNode "Living Room Sensor & Actuator Node" {
+        Channels:
+            Type number : temperature "Temperature" [ stateTopic="edge/livingroom/temp" ]
+            Type number : humidity    "Humidity"    [ stateTopic="edge/livingroom/humidity" ]
+            Type contact : motion     "Motion"      [ stateTopic="edge/livingroom/motion", on="OPEN", off="CLOSED" ]
+            Type switch : heater      "Heater"      [ stateTopic="edge/livingroom/heater/state", commandTopic="edge/livingroom/heater/set", on="ON", off="OFF" ]
+            Type switch : light       "Main Light"  [ stateTopic="edge/livingroom/light/state", commandTopic="edge/livingroom/light/set", on="ON", off="OFF" ]
+    }
+
+    Thing topic securityNode "Perimeter Security Edge Node" {
+        Channels:
+            Type contact : frontDoor  "Front Door"  [ stateTopic="edge/security/door", on="OPEN", off="CLOSED" ]
+            Type switch : alarmSiren  "Alarm Siren" [ stateTopic="edge/security/siren/state", commandTopic="edge/security/siren/set", on="ON", off="OFF" ]
+    }
+}

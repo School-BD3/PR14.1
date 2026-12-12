@@ -1,0 +1,7 @@
+Strategies {
+    default = everyChange
+}
+
+Items {
+    Edge_Auto_Mode, Edge_Security_Armed, Target_Temperature, LivingRoom_Heater, LivingRoom_Light, Edge_Offline_Mode : strategy = everyChange, restoreOnStartup
+}

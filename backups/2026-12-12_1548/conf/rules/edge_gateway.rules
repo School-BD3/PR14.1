@@ -1,0 +1,133 @@
+var Timer motionLightTimer = null
+
+rule "Edge Gateway Startup Initialization"
+when
+    System started
+then
+    logInfo("EdgeGateway", "Initializing Standalone Smart Home Edge Gateway...")
+
+    if (Target_Temperature.state == NULL || Target_Temperature.state == UNDEF) {
+        Target_Temperature.postUpdate(21.5)
+    }
+    if (Edge_Auto_Mode.state == NULL || Edge_Auto_Mode.state == UNDEF) {
+        Edge_Auto_Mode.postUpdate(ON)
+    }
+    if (Edge_Security_Armed.state == NULL || Edge_Security_Armed.state == UNDEF) {
+        Edge_Security_Armed.postUpdate(OFF)
+    }
+    if (Edge_Pending_Sync_Events.state == NULL || Edge_Pending_Sync_Events.state == UNDEF) {
+        Edge_Pending_Sync_Events.postUpdate(0)
+    }
+
+    // Default to local offline-first check
+    Edge_Internet_Online.postUpdate(OFF)
+    Edge_Offline_Mode.postUpdate(ON)
+    Edge_System_Status.postUpdate("HEALTHY (LOCAL EDGE)")
+    Edge_Last_Decision.postUpdate("Gateway booted in autonomous offline mode")
+end
+
+rule "Network Connectivity & Offline Mode Handler"
+when
+    Item Edge_Internet_Online changed
+then
+    if (Edge_Internet_Online.state == OFF) {
+        Edge_Offline_Mode.postUpdate(ON)
+        Edge_System_Status.postUpdate("OFFLINE AUTONOMOUS")
+        Edge_Last_Decision.postUpdate("Switched to local-only operation; buffering events")
+        logWarn("EdgeGateway", "Internet lost! All rules continue locally without cloud.")
+    } else {
+        Edge_Offline_Mode.postUpdate(OFF)
+        Edge_System_Status.postUpdate("ONLINE (LOCAL FIRST)")
+        val pending = if (Edge_Pending_Sync_Events.state instanceof Number) (Edge_Pending_Sync_Events.state as Number).intValue else 0
+        if (pending > 0) {
+            logInfo("EdgeGateway", "Connection restored. Flushing " + pending + " locally buffered events.")
+            Edge_Last_Decision.postUpdate("Synced " + pending + " buffered events after recovery")
+            Edge_Pending_Sync_Events.postUpdate(0)
+        } else {
+            Edge_Last_Decision.postUpdate("Online recovery verified; local execution active")
+        }
+    }
+end
+
+rule "Local Autonomous Climate Control"
+when
+    Item LivingRoom_Temp changed or
+    Item Target_Temperature changed or
+    Item Edge_Auto_Mode changed
+then
+    if (Edge_Auto_Mode.state != ON) {
+        return
+    }
+    if (!(LivingRoom_Temp.state instanceof Number) || !(Target_Temperature.state instanceof Number)) {
+        return
+    }
+
+    val currentTemp = (LivingRoom_Temp.state as Number).doubleValue
+    val targetTemp = (Target_Temperature.state as Number).doubleValue
+    val hysteresis = 0.5
+
+    if (currentTemp < (targetTemp - hysteresis) && LivingRoom_Heater.state != ON) {
+        LivingRoom_Heater.sendCommand(ON)
+        val msg = String::format("Local Heating ON (%.1f C < %.1f C)", currentTemp, targetTemp)
+        Edge_Last_Decision.postUpdate(msg)
+        logInfo("EdgeClimate", msg)
+        if (Edge_Offline_Mode.state == ON) {
+            val count = (Edge_Pending_Sync_Events.state as Number).intValue + 1
+            Edge_Pending_Sync_Events.postUpdate(count)
+        }
+    } else if (currentTemp >= (targetTemp + hysteresis) && LivingRoom_Heater.state != OFF) {
+        LivingRoom_Heater.sendCommand(OFF)
+        val msg = String::format("Local Heating OFF (%.1f C >= %.1f C)", currentTemp, targetTemp)
+        Edge_Last_Decision.postUpdate(msg)
+        logInfo("EdgeClimate", msg)
+        if (Edge_Offline_Mode.state == ON) {
+            val count = (Edge_Pending_Sync_Events.state as Number).intValue + 1
+            Edge_Pending_Sync_Events.postUpdate(count)
+        }
+    }
+end
+
+rule "Local Motion Activated Lighting"
+when
+    Item LivingRoom_Motion changed
+then
+    if (Edge_Auto_Mode.state != ON) {
+        return
+    }
+
+    if (LivingRoom_Motion.state == OPEN) {
+        if (motionLightTimer !== null) {
+            motionLightTimer.cancel()
+            motionLightTimer = null
+        }
+        if (LivingRoom_Light.state != ON) {
+            LivingRoom_Light.sendCommand(ON)
+            Edge_Last_Decision.postUpdate("Motion detected -> Light ON locally")
+            logInfo("EdgeLighting", "Motion detected: turned light ON locally")
+        }
+    } else if (LivingRoom_Motion.state == CLOSED) {
+        motionLightTimer = createTimer(now.plusSeconds(15), [ |
+            if (LivingRoom_Motion.state == CLOSED && LivingRoom_Light.state == ON) {
+                LivingRoom_Light.sendCommand(OFF)
+                Edge_Last_Decision.postUpdate("No motion (15s) -> Light OFF locally")
+                logInfo("EdgeLighting", "No motion timeout: turned light OFF locally")
+            }
+            motionLightTimer = null
+        ])
+    }
+end
+
+rule "Local Perimeter Security Intrusion Rule"
+when
+    Item FrontDoor_Contact changed to OPEN
+then
+    if (Edge_Security_Armed.state == ON) {
+        Security_Siren.sendCommand(ON)
+        Edge_Last_Decision.postUpdate("ALERT: Front door opened while armed! Siren ON")
+        logWarn("EdgeSecurity", "Perimeter breach detected! Local alarm triggered.")
+        if (Edge_Offline_Mode.state == ON) {
+            val count = (Edge_Pending_Sync_Events.state as Number).intValue + 1
+            Edge_Pending_Sync_Events.postUpdate(count)
+        }
+    }
+end

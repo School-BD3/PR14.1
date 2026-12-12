@@ -1,0 +1,27 @@
+// Groups
+Group gEdgeSensors "Edge Sensors"
+Group gEdgeActuators "Edge Actuators"
+Group gEdgeSystem "Edge System Health"
+
+// System & Offline Status Items
+Switch Edge_Internet_Online "Internet Connectivity" <network> (gEdgeSystem)
+Switch Edge_Offline_Mode "Offline Autonomous Mode" <shield> (gEdgeSystem)
+Switch Edge_Auto_Mode "Autonomous Control Enabled" <settings> (gEdgeSystem)
+Switch Edge_Security_Armed "Perimeter Security Armed" <lock> (gEdgeSystem)
+Number Edge_Pending_Sync_Events "Buffered Events Awaiting Sync [%d]" <database> (gEdgeSystem)
+String Edge_Last_Decision "Last Local Decision [%s]" <text> (gEdgeSystem)
+String Edge_System_Status "Gateway Health [%s]" <status> (gEdgeSystem)
+
+// Living Room Sensors & Actuators (MQTT Local)
+Number:Temperature LivingRoom_Temp "Temperature [%.1f °C]" <temperature> (gEdgeSensors) { channel="mqtt:topic:localBroker:livingRoomNode:temperature" }
+Number:Dimensionless LivingRoom_Humidity "Humidity [%.0f %%]" <humidity> (gEdgeSensors) { channel="mqtt:topic:localBroker:livingRoomNode:humidity" }
+Contact LivingRoom_Motion "Motion Sensor [%s]" <motion> (gEdgeSensors) { channel="mqtt:topic:localBroker:livingRoomNode:motion" }
+Switch LivingRoom_Heater "Smart Heater" <heating> (gEdgeActuators) { channel="mqtt:topic:localBroker:livingRoomNode:heater" }
+Switch LivingRoom_Light "Living Room Light" <light> (gEdgeActuators) { channel="mqtt:topic:localBroker:livingRoomNode:light" }
+
+// Security Sensors & Actuators
+Contact FrontDoor_Contact "Front Door [%s]" <door> (gEdgeSensors) { channel="mqtt:topic:localBroker:securityNode:frontDoor" }
+Switch Security_Siren "Local Alarm Siren" <siren> (gEdgeActuators) { channel="mqtt:topic:localBroker:securityNode:alarmSiren" }
+
+// Target Thresholds (Persisted locally via MapDB)
+Number Target_Temperature "Target Comfort Temp [%.1f °C]" <temperature> (gEdgeSystem)
